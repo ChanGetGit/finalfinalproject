@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Adult Sorry</title>
+<style>
+  :root{
+    --board-size: 720px;
+    --track-radius: 280px;
+    --space-size: 36px;
+    --track-length: 60;
+    --safe-slots: 4;
+  }
+  body{
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    margin: 16px;
+    display:flex;
+    justify-content:center;
+    background:#f3f4f6;
+  }
+  .app{max-width:1200px;width:100%;}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  h1{font-size:20px;margin:0}
+  .controls{display:flex;gap:8px;align-items:center}
+  .btn{background:#111827;color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+  .small{font-size:13px;padding:6px 8px}
+  .layout{display:flex;gap:12px}
+  /* Board container */
+  .board-wrap{width:var(--board-size);height:var(--board-size);position:relative}
+  .board{
+    width:var(--board-size);height:var(--board-size);
+    border-radius:50%;background:#fff;border:6px solid #0b1220;
+    position:relative;display:block;margin:0 auto;
+    box-shadow:0 6px 20px rgba(2,6,23,0.12);
+  }
+  .space{
+    width:var(--space-size);height:var(--space-size);border-radius:50%;
+    position:absolute;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;color:transparent;cursor:pointer;box-sizing:border-box;
+    border:2px solid rgba(0,0,0,0.06);
+  }
+  .space.black{background:#0b0b0b}
+  .space.white{background:#ffffff}
+  .space.start{box-shadow:0 0 0 4px rgba(0,0,0,0.06) inset}
+  .space.safe-entrance{outline:3px solid rgba(59,130,246,0.12)}
+  .space.target{outline:4px solid rgba(59,130,246,0.22)}
+  .marble{
+    width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(2,6,23,0.25)
+  }
+  .marble.small{width:14px;height:14px}
+  /* Home diamonds (colored) and safe L areas (small squares) */
+  .home, .safe-area{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .home-diamond{width:46px;height:46px;transform:rotate(45deg);border-radius:6px;display:flex;align-items:center;justify-content:center}
+  .home-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .safe-row{display:flex;gap:6px}
+  .safe-slot{width:26px;height:26px;border-radius:6px;border:2px solid rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center}
+  /* UI panels */
+  .panel{width:360px;background:#fff;padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  .hand{display:flex;gap:8px;flex-wrap:wrap}
+  .card{padding:8px 10px;border-radius:8px;border:1px solid #e6e7eb;background:#f8fafc;cursor:pointer;user-select:none}
+  .card.selected{outline:3px solid rgba(124,58,237,0.22)}
+  .card-joker{background:linear-gradient(90deg,#fde68a,#fecaca);border:1px solid #f59e0b}
+  .players{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .player-box{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;border:1px solid #eee}
+  .player-color{width:28px;height:28px;border-radius:8px}
+  .log{height:240px;overflow:auto;margin-top:8px;font-size:13px}
+  .modal-bg{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(2,6,23,0.5);display:flex;align-items:center;justify-content:center;z-index:9999}
+  .modal{background:#fff;padding:18px;border-radius:10px;width:520px;max-width:90%}
+  .muted{color:#4b5563;font-size:13px}
+  .notice{font-size:13px;color:#374151;margin-left:8px}
+  .meta-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .pile{padding:8px;border-radius:8px;border:1px solid #e6e7eb;background:#fff;font-size:13px}
+  @media(max-width:1020px){
+    .layout{flex-direction:column;align-items:center}
+    .panel{width:92%}
+  }
+</style>
+<link rel="stylesheet" type="text/css" href="styles5.css">
+</head>
+<body>
+<div class="app">
+  <header>
+        <div>My Portfolio</div>  
+        <nav>
+            <a href="index.html">Home</a>|
+            <a href="resume.html">Resume</a>|
+            <a href="bootstrap.html">Fun Facts About Me</a>
+        </nav>
+        <br>
+    <h1>Adult Sorry</h1>
+    <div class="controls">
+      <button id="newBtn" class="btn small">New Game</button>
+      <div class="notice"><--Refresh the Page To Start a New Game</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="board-wrap">
+      <div id="board" class="board" aria-hidden="false"></div>
+      <!-- Home & Safe placeholders will be injected by JS -->
+    </div>
+
+    <div class="panel">
+      <div style="font-weight:700;margin-bottom:6px">Your Hand</div>
+      <div id="handCards" class="hand"></div>
+      <div class="muted" style="margin-top:8px">Select a card to see legal moves. Jokers can swap opponent marbles or start your marble.</div>
+
+      <div class="meta-row">
+        <div class="pile" id="deckCount">Deck: 0</div>
+        <div class="pile" id="discardCount">Discard: 0</div>
+        <div class="pile" id="turnInfo">Turn: </div>
+      </div>
+
+      <div class="players" id="playersArea"></div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Rules Modal -->
+<div id="rulesModal" class="modal-bg" style="display:flex">
+  <div class="modal">
+    <h2>Adult Sorry Rules</h2>
+    <div class="muted" style="margin-top:8px">
+      <ul>
+        <li>Objective: Be first to move all your marbles from Home into your Safe area.</li>
+        <li>Card play: draw at the start of your turn (to 6), then play one card so you end with 5. If you have no legal play using any card, you must discard a card.</li>
+        <li>Use A/K/Q/J to start a marble or move; numbers move their value; 8 moves back; 7 can be split; Joker is wild (swap or start).</li>
+        <li>Landing on an opponent sends it Home. Marbles in Safe are protected.</li>
+        <li>Only one marble may occupy your Start hole at any time (can't have two of your marbles on your start).</li>
+        <li>2 teams: Red+Blue (Team 1), Green+Yellow (Team 2).</li>
+      </ul>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;gap:8px">
+      <button id="agreeBtn" class="btn small">Start Game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TRACK_LENGTH = 60;
+  const BOARD_SIZE = 720;
+  const RADIUS = 280;
+  const START_HAND = 5; // initial deal
+  const HAND_LIMIT = 6; // draw-to-6
+  const SAFE_SLOTS = 4;
+
+  const PLAYER_COLORS = [
+    {color:'#ef4444', name:'Red'},     // team 1
+    {color:'#2563eb', name:'Blue'},    // team 1
+    {color:'#16a34a', name:'Green'},   // team 2
+    {color:'#f59e0b', name:'Yellow'}   // team 2
+  ];
+  const PLAYERS_COUNT = 4;
+
+  // DOM references
+  const boardEl = document.getElementById('board');
+  const handCardsEl = document.getElementById('handCards');
+  const playersArea = document.getElementById('playersArea');
+  const logEl = document.getElementById('log');
+  const deckCountEl = document.getElementById('deckCount');
+  const discardCountEl = document.getElementById('discardCount');
+  const turnInfoEl = document.getElementById('turnInfo');
+  const newBtn = document.getElementById('newBtn');
+  const rulesModal = document.getElementById('rulesModal');
+  const agreeBtn = document.getElementById('agreeBtn');
+
+  // game state
+  let deck = [];
+  let discard = [];
+  let players = [];
+  let currentPlayer = 0;
+  let humanHand = []; // mirrors players[0].botHand representation; store card objects {rank: 'A'}
+  let selectedCardIndex = null;
+  let highlighted = new Set();
+  let waitingForHumanDiscard = false; // when no legal moves, allow discard
+
+  // track spaces creation
+  function createBoardVisual(){
+    boardEl.innerHTML = '';
+    for(let i=0;i<TRACK_LENGTH;i++){
+      const angle = (i / TRACK_LENGTH) * Math.PI * 2 - Math.PI/2; // start top
+      const x = (BOARD_SIZE/2) + Math.cos(angle) * RADIUS - 18;
+      const y = (BOARD_SIZE/2) + Math.sin(angle) * RADIUS - 18;
+      const sp = document.createElement('div');
+      sp.className = 'space ' + (i%2===0 ? 'black' : 'white');
+      sp.dataset.index = i;
+      sp.style.left = x + 'px';
+      sp.style.top = y + 'px';
+      sp.addEventListener('click', onTrackClick);
+      boardEl.appendChild(sp);
+    }
+  }
+
+  // build deck
+  function buildDeck(decks=1){
+    const face = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+    const d = [];
+    for(let k=0;k<decks;k++){
+      for(const r of face){
+        for(let s=0;s<4;s++) d.push({rank:r});
+      }
+      d.push({rank:'JOKER'}); d.push({rank:'JOKER'});
+    }
+    return shuffle(d);
+  }
+  function shuffle(a){ const b=a.slice(); for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]];} return b; }
+
+  // initialize players and hands
+  function newGame(){
+    deck = buildDeck(1);
+    discard = [];
+    players = [];
+    highlighted.clear();
+    selectedCardIndex = null;
+    waitingForHumanDiscard = false;
+    currentPlayer = 0;
+    handCardsEl.innerHTML = '';
+    logEl.innerHTML = '';
+
+    const gap = Math.floor(TRACK_LENGTH / PLAYERS_COUNT);
+    for(let i=0;i<PLAYERS_COUNT;i++){
+      const startIndex = (i * gap) % TRACK_LENGTH;
+      const safeEntrance = (startIndex - 1 + TRACK_LENGTH) % TRACK_LENGTH;
+      players.push({
+        id:i,
+        name: PLAYER_COLORS[i].name,
+        color: PLAYER_COLORS[i].color,
+        team: i < 2 ? 1 : 2,
+        homeCount: 4,
+        trackPositions: [], // {index, uuid}
+        safe: Array(SAFE_SLOTS).fill(null),
+        startIndex,
+        safeEntrance,
+        botHand: []
+      });
+    }
+
+    // deal START_HAND to each player
+    for(let p=0;p<PLAYERS_COUNT;p++){
+      for(let i=0;i<START_HAND;i++) drawCardFor(p, true);
+    }
+
+    renderAll();
+    log('New game started. You are Red (Player 1).');
+    // Start first player's turn (draw at start will be handled by startTurn)
+    setTimeout(()=> startTurn(currentPlayer), 200);
+  }
+
+  // draw a single card for player
+  function drawCardFor(playerIdx, initial=false){
+    if(deck.length===0){
+      if(discard.length>0){
+        deck = shuffle(discard.slice());
+        discard = [];
+      } else {
+        return null;
+      }
+    }
+    const c = deck.pop();
+    if(playerIdx === 0){
+      humanHand.push(c);
+    } else {
+      players[playerIdx].botHand.push(c);
+    }
+    if(!initial) log(`${players[playerIdx].name} drew ${c.rank}`);
+    updatePileInfo();
+    return c;
+  }
+
+  function drawToSixAtStart(playerIdx){
+    // Draw until hand size is HAND_LIMIT (6) OR if hand already > HAND_LIMIT nothing
+    if(playerIdx === 0){
+      while(humanHand.length < HAND_LIMIT){
+        const c = drawCardFor(0,false);
+        if(!c) break;
+      }
+    } else {
+      const p = players[playerIdx];
+      p.botHand = p.botHand || [];
+      while(p.botHand.length < HAND_LIMIT){
+        const c = drawCardFor(playerIdx,false);
+        if(!c) break;
+      }
+    }
+  }
+
+  // helper: log
+  function log(txt){ const d=document.createElement('div'); d.textContent = txt; logEl.prepend(d); }
+
+  // render everything
+  function renderAll(){
+    renderBoardMarbles();
+    renderHand();
+    renderPlayersPanel();
+    renderHighlights();
+    updatePileInfo();
+  }
+
+  function renderBoardMarbles(){
+    const spaces = boardEl.querySelectorAll('.space');
+    spaces.forEach(s=> s.innerHTML='');
+
+    for(const p of players){
+      for(const m of p.trackPositions){
+        const sp = boardEl.querySelector(`.space[data-index='${wrap(m.index)}']`);
+        if(!sp) continue;
+        const dot = document.createElement('div');
+        dot.className = 'marble';
+        dot.style.background = p.color;
+        const existing = sp.querySelectorAll('.marble').length;
+        if(existing>0) dot.classList.add('small');
+        sp.appendChild(dot);
+      }
+    }
+
+    // remove previous home/safe visuals
+    document.querySelectorAll('.home,.safe-area').forEach(e=>e.remove());
+
+    for(const p of players){
+      const angle = (p.startIndex / TRACK_LENGTH) * Math.PI * 2 - Math.PI/2;
+      const hx = (BOARD_SIZE/2) + Math.cos(angle) * (RADIUS * 0.45) - 24;
+      const hy = (BOARD_SIZE/2) + Math.sin(angle) * (RADIUS * 0.45) - 24;
+      const homeWrap = document.createElement('div');
+      homeWrap.className = 'home';
+      homeWrap.style.left = hx + 'px';
+      homeWrap.style.top = hy + 'px';
+      const lbl = document.createElement('div');
+      lbl.style.fontSize='12px'; lbl.style.fontWeight='700'; lbl.style.marginBottom='6px';
+      lbl.textContent = `${p.name} (Team ${p.team})`;
+      homeWrap.appendChild(lbl);
+      const diamond = document.createElement('div');
+      diamond.className='home-diamond';
+      diamond.style.transform='rotate(45deg)';
+      diamond.style.background=p.color;
+      diamond.style.opacity = 0.9;
+      homeWrap.appendChild(diamond);
+      const hrow = document.createElement('div');
+      hrow.className='home-row';
+      for(let i=0;i<p.homeCount;i++){
+        const hs = document.createElement('div');
+        hs.style.width='14px'; hs.style.height='14px'; hs.style.background=p.color; hs.style.borderRadius='4px';
+        hrow.appendChild(hs);
+      }
+      homeWrap.appendChild(hrow);
+      document.querySelector('.board-wrap').appendChild(homeWrap);
+
+      const ex = (BOARD_SIZE/2) + Math.cos(angle) * (RADIUS * 0.82) - (SAFE_SLOTS*16)/2;
+      const ey = (BOARD_SIZE/2) + Math.sin(angle) * (RADIUS * 0.82) - 20;
+      const safeWrap = document.createElement('div');
+      safeWrap.className='safe-area';
+      safeWrap.style.left = ex + 'px';
+      safeWrap.style.top = ey + 'px';
+      safeWrap.style.flexDirection='row';
+      const srow = document.createElement('div');
+      srow.className='safe-row';
+      for(let s=0;s<SAFE_SLOTS;s++){
+        const slot = document.createElement('div');
+        slot.className='safe-slot';
+        if(p.safe[s]){ slot.style.background = p.color; const dot=document.createElement('div'); dot.className='marble small'; dot.style.background=p.color; slot.appendChild(dot); }
+        srow.appendChild(slot);
+      }
+      safeWrap.appendChild(srow);
+      document.querySelector('.board-wrap').appendChild(safeWrap);
+
+      // mark start and safe entrance
+      const startSpace = boardEl.querySelector(`.space[data-index='${p.startIndex}']`);
+      if(startSpace){
+        startSpace.classList.add('start');
+        startSpace.style.boxShadow = `0 0 0 4px ${hexToRgba(p.color,0.12)} inset`;
+      }
+      const ent = boardEl.querySelector(`.space[data-index='${p.safeEntrance}']`);
+      if(ent) ent.classList.add('safe-entrance');
+    }
+  }
+
+  // render human hand
+  function renderHand(){
+    handCardsEl.innerHTML='';
+    humanHand.forEach((c,idx)=>{
+      const el = document.createElement('div');
+      el.className = 'card' + (selectedCardIndex===idx ? ' selected' : '') + (c.rank==='JOKER' ? ' card-joker' : '');
+      el.innerHTML = `<div style="font-weight:700">${c.rank}</div>`;
+      el.addEventListener('click', ()=>{
+        if(currentPlayer !== 0) return;
+        if(waitingForHumanDiscard){
+          // discard chosen card
+          const discarded = humanHand.splice(idx,1)[0];
+          discard.push(discarded);
+          log(`You discarded ${discarded.rank} (no legal plays).`);
+          waitingForHumanDiscard = false;
+          selectedCardIndex = null;
+          endTurnAfterHumanAction();
+          return;
+        }
+        if(selectedCardIndex === idx){ selectedCardIndex = null; highlighted.clear(); renderAll(); return; }
+        selectedCardIndex = idx;
+        computeHighlightsForCard(idx);
+      });
+      handCardsEl.appendChild(el);
+    });
+  }
+
+  function renderPlayersPanel(){
+    playersArea.innerHTML='';
+    for(const p of players){
+      const box = document.createElement('div');
+      box.className='player-box';
+      box.innerHTML = `<div style="width:14px;height:14px;border-radius:4px;background:${p.color};margin-right:8px"></div>
+                       <div style="flex:1"><strong>${p.name}</strong> <span style="color:#6b7280">Team ${p.team}${currentPlayer===p.id ? ' — (turn)':''}</span>
+                       <div style="font-size:13px;color:#6b7280">Home: ${p.homeCount} • On track: ${p.trackPositions.length} • Safe: ${p.safe.filter(s=>s).length}</div></div>`;
+      playersArea.appendChild(box);
+    }
+  }
+
+  function updatePileInfo(){
+    deckCountEl.textContent = `Deck: ${deck.length}`;
+    discardCountEl.textContent = `Discard: ${discard.length}`;
+    turnInfoEl.textContent = `Turn: ${players[currentPlayer] ? players[currentPlayer].name : ''}`;
+  }
+
+  // legal move generator for a given player and card
+  function getLegalMovesForCard(playerId, card){
+    const results = []; // array of {type:'track', index}
+    const p = players[playerId];
+    const rank = card.rank;
+    const addTrack = (idx) => {
+      // do not allow move that would create two of same player's marbles on their own start
+      const dest = wrap(idx);
+      // if destination is player's own start, ensure not already have one there
+      if(dest === p.startIndex){
+        const sameCount = p.trackPositions.filter(m => m.index === dest).length;
+        if(sameCount >= 1) return; // illegal
+      }
+      results.push({type:'track', index: dest});
+    };
+
+    if(rank === 'A'){
+      if(p.homeCount>0) addTrack(p.startIndex);
+      for(const m of p.trackPositions) addTrack(m.index + 1);
+    } else if(rank === 'JOKER'){
+      if(p.homeCount>0) addTrack(p.startIndex);
+      // swap targets: any opponent marble index
+      for(const op of players) if(op.id !== playerId) for(const m of op.trackPositions) addTrack(m.index);
+      // also allow moving your own +1 as option
+      for(const m of p.trackPositions) addTrack(m.index + 1);
+    } else if(rank === '7'){
+      if(p.homeCount>0) addTrack(p.startIndex);
+      for(const m of p.trackPositions){
+        addTrack(m.index + 7);
+        for(let s=1;s<=7;s++) addTrack(m.index + s); // useful for splitting UI
+      }
+    } else if(rank === '8'){
+      for(const m of p.trackPositions) addTrack(m.index - 8);
+    } else if(['J','Q','K'].includes(rank)){
+      if(p.homeCount>0) addTrack(p.startIndex);
+      for(const m of p.trackPositions) addTrack(m.index + 10);
+    } else {
+      const n = parseInt(rank,10);
+      for(const m of p.trackPositions) addTrack(m.index + n);
+    }
+    // Deduplicate indices
+    const map = new Map();
+    for(const r of results) map.set(r.index, r);
+    return Array.from(map.values());
+  }
+
+  // compute if any legal play exists for player (any card)
+  function playerHasAnyLegalPlay(playerId){
+    if(playerId === 0){
+      for(const c of humanHand){
+        const moves = getLegalMovesForCard(0, c);
+        if(moves.length > 0) return true;
+      }
+      return false;
+    } else {
+      const p = players[playerId];
+      for(const c of p.botHand){
+        const moves = getLegalMovesForCard(playerId, c);
+        if(moves.length > 0) return true;
+      }
+      return false;
+    }
+  }
+
+  // Highlights - use getLegalMovesForCard
+  function computeHighlightsForCard(cardIdx){
+    highlighted.clear();
+    const card = humanHand[cardIdx];
+    if(!card) return;
+    const moves = getLegalMovesForCard(0, card);
+    moves.forEach(m => highlighted.add(`T:${wrap(m.index)}`));
+    renderHighlights();
+  }
+
+  function renderHighlights(){
+    boardEl.querySelectorAll('.space').forEach(sp=>sp.classList.remove('target'));
+    for(const key of highlighted){
+      if(key.startsWith('T:')){
+        const idx = parseInt(key.slice(2),10);
+        const sp = boardEl.querySelector(`.space[data-index='${wrap(idx)}']`);
+        if(sp) sp.classList.add('target');
+      }
+    }
+  }
+
+  // click handler for spaces
+  function onTrackClick(e){
+    if(currentPlayer !== 0) return;
+    if(selectedCardIndex === null) return;
+    if(waitingForHumanDiscard) return;
+    const idx = parseInt(e.currentTarget.dataset.index,10);
+    const key = `T:${idx}`;
+    if(!highlighted.has(key)) return;
+    playCardTo(selectedCardIndex, {type:'track', index: idx});
+  }
+
+  function wrap(i){ return ((i % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH; }
+
+  // find marble owner at index
+  function findMarbleAt(index){
+    for(const p of players){
+      for(const m of p.trackPositions){
+        if(wrap(m.index) === wrap(index)) return {playerId: p.id, marble: m};
+      }
+    }
+    return null;
+  }
+
+  function removeMarble(playerId, uuid){
+    const arr = players[playerId].trackPositions;
+    const i = arr.findIndex(x=>x.uuid===uuid);
+    if(i>=0) arr.splice(i,1);
+  }
+
+  function tryEnterSafe(playerId, trackIndex){
+    const p = players[playerId];
+    if(wrap(trackIndex) !== p.safeEntrance) return false;
+    const m = p.trackPositions.find(mm=>wrap(mm.index) === wrap(trackIndex));
+    if(!m) return false;
+    for(let i=0;i<SAFE_SLOTS;i++){
+      if(!p.safe[i]){
+        removeMarble(playerId, m.uuid);
+        p.safe[i] = {playerId, uuid:m.uuid};
+        log(`${p.name} moved a marble into their Safe.`);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function checkBumpAt(index, moverPlayerId){
+    const occupants = [];
+    for(const p of players) for(const m of p.trackPositions) if(wrap(m.index) === wrap(index)) occupants.push({playerId:p.id, marble:m});
+    if(occupants.length <= 1) return;
+    for(const occ of occupants){
+      if(occ.playerId !== moverPlayerId){
+        removeMarble(occ.playerId, occ.marble.uuid);
+        players[occ.playerId].homeCount++;
+        log(`${players[occ.playerId].name}'s marble was bumped Home!`);
+      }
+    }
+  }
+
+  // Play card for human to destination
+  function playCardTo(cardIdx, dest){
+    const card = humanHand[cardIdx];
+    if(!card) return;
+    const p = players[0];
+    const rank = card.rank;
+    const destIndex = wrap(dest.index);
+
+    // Validate move is legal
+    const legal = getLegalMovesForCard(0, card).some(m => wrap(m.index) === destIndex);
+    if(!legal){
+      log('Illegal move attempted.');
+      return;
+    }
+
+    // Resolve card effects (simplified but following rules)
+    if(rank === 'JOKER'){
+      const occ = findMarbleAt(destIndex);
+      if(occ && occ.playerId !== 0){
+        // swap: send opponent home and place a marble there (from home if available)
+        removeMarble(occ.playerId, occ.marble.uuid);
+        players[occ.playerId].homeCount++;
+        if(p.homeCount>0){ p.homeCount--; p.trackPositions.push({index:destIndex, uuid: uid()}); }
+        else if(p.trackPositions.length>0){ p.trackPositions[0].index = destIndex; }
+        log(`You used Joker to swap and sent ${players[occ.playerId].name} home.`);
+      } else {
+        if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){
+          p.homeCount--; p.trackPositions.push({index:destIndex, uuid: uid()});
+          log('You used Joker to bring a marble out of Home.');
+        } else {
+          if(p.trackPositions.length>0){ p.trackPositions[0].index = destIndex; log('You used Joker to move a marble.'); }
+        }
+      }
+    } else if(rank === 'A'){
+      if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log('You started a marble (Ace).'); }
+      else {
+        const mover = p.trackPositions.find(m => wrap(m.index + 1) === destIndex);
+        if(mover){ mover.index = destIndex; log('You moved a marble +1 (Ace).'); }
+      }
+    } else if(rank === '7'){
+      const wantsSplit = confirm('Split the 7 between two marbles? (OK=split, Cancel=single)');
+      if(wantsSplit){
+        if(p.trackPositions.length < 1){
+          alert('No marbles to split — performing single 7.');
+          single7(p,destIndex);
+        } else {
+          const parts = prompt('Enter split as two numbers summing to 7 (e.g., 3,4):','3,4');
+          let a=3,b=4;
+          if(parts){
+            const ps = parts.split(',').map(s=>parseInt(s.trim(),10)||0);
+            if(ps.length>=2 && ps[0]+ps[1]===7){ a=ps[0]; b=ps[1]; } else { alert('Invalid split, using 3 & 4'); }
+          }
+          const ids = p.trackPositions.map((m,i)=>`${i}: pos ${m.index}`).join('\n');
+          const c1 = parseInt(prompt('Pick first marble index:\n' + ids,'0')||'0',10) || 0;
+          const c2 = parseInt(prompt('Pick second marble index:','0')||'0',10) || 0;
+          if(p.trackPositions[c1]) p.trackPositions[c1].index = wrap(p.trackPositions[c1].index + a);
+          if(p.trackPositions[c2]) p.trackPositions[c2].index = wrap(p.trackPositions[c2].index + b);
+          log(`You split 7 as ${a} and ${b}.`);
+        }
+      } else {
+        single7(p,destIndex);
+      }
+    } else if(rank === '8'){
+      const mover = p.trackPositions.find(m => wrap(m.index - 8) === destIndex);
+      if(mover){ mover.index = destIndex; log('You moved back 8.'); }
+    } else if(['J','Q','K'].includes(rank)){
+      if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log(`${rank}: you started a marble.`); }
+      else {
+        const mover = p.trackPositions.find(m => wrap(m.index + 10) === destIndex);
+        if(mover){ mover.index = destIndex; log(`You moved +10 (${rank}).`); }
+      }
+    } else {
+      const n = parseInt(rank,10);
+      const mover = p.trackPositions.find(m => wrap(m.index + n) === destIndex);
+      if(mover) { mover.index = destIndex; log(`You moved +${n}.`); }
+      else if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log('You started a marble.'); }
+    }
+
+    // enforce single piece on player's own start
+    const sameOnStart = p.trackPositions.filter(m => wrap(m.index) === p.startIndex);
+    if(sameOnStart.length > 1){
+      const last = sameOnStart.pop();
+      removeMarble(0,last.uuid);
+      p.homeCount++;
+      alert('Cannot have more than one of your pieces on your Start. The last move was reverted.');
+      log('Move reverted: cannot have multiple pieces on your Start.');
+    }
+
+    // bump & safe
+    checkBumpAt(destIndex, 0);
+    tryEnterSafe(0, destIndex);
+
+    // consume card (play)
+    const used = humanHand.splice(cardIdx,1)[0];
+    discard.push(used);
+
+    // end of human action: human already drew at start, playing reduces to 5 — no draw after play.
+    selectedCardIndex = null;
+    highlighted.clear();
+    renderAll();
+
+    // advance turn
+    setTimeout(()=> nextTurn(), 700);
+  }
+
+  function single7(p, destIndex){
+    const mover = p.trackPositions.find(m => wrap(m.index + 7) === destIndex);
+    if(mover){ mover.index = destIndex; log('You moved +7.'); }
+    else if(p.homeCount>0 && destIndex === p.startIndex && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log('You started a marble with 7.'); }
+    else if(p.trackPositions[0]){ p.trackPositions[0].index = wrap(p.trackPositions[0].index + 7); log('You moved a marble +7 (fallback).');}
+  }
+
+  // NEXT TURN & START TURN
+  function nextTurn(){
+    currentPlayer = (currentPlayer + 1) % players.length;
+    renderAll();
+    log(`It's ${players[currentPlayer].name}'s turn.`);
+    // start of turn: draw to 6
+    setTimeout(()=> startTurn(currentPlayer), 400);
+  }
+
+  function startTurn(pid){
+    // draw up to 6 for player
+    drawToSixAtStart(pid);
+    renderAll();
+
+    // if human
+    if(pid === 0){
+      // check if human has any legal play
+      if(!playerHasAnyLegalPlay(0)){
+        // must discard: enable discard UI (click card to discard)
+        waitingForHumanDiscard = true;
+        log('No legal plays — you must discard a card of your choice.');
+        renderHand();
+      } else {
+        waitingForHumanDiscard = false;
+        log('Select a card to play.');
+      }
+      return;
+    }
+
+    // bot logic: after drawing, attempt play; if no legal moves, discard one
+    setTimeout(()=> {
+      botPlay(pid);
+    }, 700);
+  }
+
+  // bot play updated to follow draw-then-play rule
+  function botPlay(pid){
+    const p = players[pid];
+    p.botHand = p.botHand || [];
+
+    // compute playable moves for each card
+    const playable = [];
+    for(let ci=0; ci<p.botHand.length; ci++){
+      const c = p.botHand[ci];
+      const moves = getLegalMovesForCard(pid, c);
+      if(moves.length>0) playable.push({ci, card:c, moves});
+    }
+
+    if(playable.length === 0){
+      // no legal plays: discard a random card
+      if(p.botHand.length>0){
+        const di = Math.floor(Math.random()*p.botHand.length);
+        const disc = p.botHand.splice(di,1)[0];
+        discard.push(disc);
+        log(`${p.name} had no legal play and discarded ${disc.rank}.`);
+      } else {
+        // nothing to discard, try draw (shouldn't happen)
+        drawToSixAtStart(pid);
+      }
+      renderAll();
+      setTimeout(()=> nextTurn(), 700);
+      return;
+    }
+
+    // choose a random playable card and random move
+    const choice = playable[Math.floor(Math.random()*playable.length)];
+    const move = choice.moves[Math.floor(Math.random()*choice.moves.length)];
+    const card = p.botHand.splice(choice.ci,1)[0];
+    discard.push(card);
+
+    // execute move similarly to human
+    const destIndex = wrap(move.index);
+    if(card.rank === 'JOKER'){
+      const occ = findMarbleAt(destIndex);
+      if(occ && occ.playerId !== pid){
+        removeMarble(occ.playerId, occ.marble.uuid);
+        players[occ.playerId].homeCount++;
+        if(p.homeCount>0){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); } else if(p.trackPositions.length>0){ p.trackPositions[0].index = destIndex; }
+        log(`${p.name} used Joker to swap and sent ${players[occ.playerId].name} home.`);
+      } else {
+        if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log(`${p.name} started a marble with Joker.`); }
+        else if(p.trackPositions.length>0){ p.trackPositions[0].index = destIndex; log(`${p.name} moved a marble with Joker.`); }
+      }
+    } else if(card.rank === 'A'){
+      if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log(`${p.name} started a marble (Ace).`); }
+      else { const mover = p.trackPositions.find(m => wrap(m.index + 1) === destIndex); if(mover) mover.index = destIndex; log(`${p.name} moved +1 (Ace).`); }
+    } else if(card.rank === '7'){
+      // bots do single 7 for simplicity
+      const mover = p.trackPositions.find(m => wrap(m.index + 7) === destIndex);
+      if(mover) mover.index = destIndex;
+      else if(p.homeCount>0 && destIndex === p.startIndex && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); }
+      else if(p.trackPositions[0]) p.trackPositions[0].index = wrap(p.trackPositions[0].index + 7);
+      log(`${p.name} played 7.`);
+    } else if(card.rank === '8'){
+      const mover = p.trackPositions.find(m => wrap(m.index - 8) === destIndex);
+      if(mover) mover.index = destIndex; log(`${p.name} moved -8.`)
+    } else if(['J','Q','K'].includes(card.rank)){
+      if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); log(`${p.name} started a marble (${card.rank}).`); }
+      else { const mover = p.trackPositions.find(m => wrap(m.index + 10) === destIndex); if(mover) mover.index = destIndex; log(`${p.name} moved +10 (${card.rank}).`); }
+    } else {
+      const n = parseInt(card.rank,10);
+      const mover = p.trackPositions.find(m => wrap(m.index + n) === destIndex);
+      if(mover) mover.index = destIndex; else if(destIndex === p.startIndex && p.homeCount>0 && !findMarbleAt(p.startIndex)){ p.homeCount--; p.trackPositions.push({index:destIndex,uuid:uid()}); }
+      log(`${p.name} moved +${card.rank}.`);
+    }
+
+    checkBumpAt(destIndex, pid);
+    tryEnterSafe(pid, destIndex);
+    renderAll();
+
+    setTimeout(()=> nextTurn(), 700);
+  }
+
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+
+  // helper: does this player (human/bot) have any legal moves in hand?
+  function playerHasAnyLegalPlay(playerId){
+    if(playerId === 0){
+      for(const c of humanHand){
+        if(getLegalMovesForCard(0, c).length > 0) return true;
+      }
+      return false;
+    } else {
+      const p = players[playerId];
+      for(const c of (p.botHand||[])){
+        if(getLegalMovesForCard(playerId, c).length > 0) return true;
+      }
+      return false;
+    }
+  }
+
+  // End-of-human action helper when discarding or playing
+  function endTurnAfterHumanAction(){
+    waitingForHumanDiscard = false;
+    selectedCardIndex = null;
+    highlighted.clear();
+    renderAll();
+    setTimeout(()=> nextTurn(), 600);
+  }
+
+  // UI events
+  newBtn.addEventListener('click', ()=> { rulesModal.style.display='flex'; });
+  agreeBtn.addEventListener('click', ()=> { rulesModal.style.display='none'; newGame(); });
+
+  // initial build and render
+  createBoardVisual();
+
+  // helper to convert hex to rgba
+  function hexToRgba(hex, alpha=1){
+    const h = hex.replace('#','');
+    const bigint = parseInt(h,16);
+    const r = (bigint >> 16) & 255;
+    const g = (bigint >> 8) & 255;
+    const b = bigint & 255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // start with modal visible; expose some debug
+  renderAll();
+  window._AS = {players, deck, discard, drawCardFor};
+
+})();
+</script>
+</body>
+</html>

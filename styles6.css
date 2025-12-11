@@ -1,0 +1,108 @@
+body{
+    margin: 0px;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    background-color:#E6DAC7;
+}
+div{
+    font-weight: bold;
+    font-size: x-large;
+    padding-left:20px;
+}
+header{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: white;
+    color:  #0A2C47;
+    padding: 15px 30px;
+    font-size: large;
+    border-color:#0A2C47;
+    border-width: 3px;
+    border-style: solid;
+}
+
+Header nav a{
+    text-decoration: none;
+    color: #64493D;
+    margin: 0 15px;
+}
+
+h1{
+    text-align: center;
+}
+h2{
+    text-align: center;
+    color: #64493D;
+    font-weight: bold;
+}
+img {
+    margin-left: auto;
+    margin-right: 5%;
+    width: 20%;
+    border-radius: 10%;
+}
+
+.footer{
+    position: fixed;
+    text-align: center;
+    font-style: georgia, times, serif;
+    font-size: 80%;
+    left: 0px;
+    right: 0px;
+    bottom: 0px;
+    height: auto;
+    background-color: white;
+    border-color: #0A2C47;
+    border-width: 3px;
+    border-style: solid;
+    padding: 5px;
+}
+ul{
+    font-weight: bold;
+    font-size: large;
+    color: black;
+}
+
+li{
+    font-weight: normal;
+    font-size: medium;
+    color: black;
+    padding: 0px 10px 0px 10px;
+    
+}
+p{
+    font-size: medium;
+    font-weight: normal;
+}
+h6{
+    padding: 0px 15px 0px 15px;
+    font-weight: bold;
+    font-size: large;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    padding: 0;
+}
+.link-top {
+    color: darkblue;
+    display: block;       
+    margin: 0 auto;        
+    width: 200px; 
+}
+.logo{
+    float: right;
+    width: 10%;
+    height: auto;
+}
+.logo2{
+    float: right;
+    width: 12%;
+    height: auto;
+}
+ol {
+    margin-top: 5px;
+    margin-bottom: 5px;
+    padding-left: 20px;
+}
+h5{
+    text-decoration: underline;
+}
